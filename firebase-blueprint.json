@@ -1,0 +1,637 @@
+{
+  "entities": {
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Marker dokumen hak akses Super Admin atau Admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Profil pengguna terautentikasi dan perannya di sistem CBT.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "teacher", "student"] },
+        "linkedEntityId": { "type": "string", "maxLength": 128 },
+        "className": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "active"]
+    },
+    "UserDirectoryEntry": {
+      "title": "UserDirectoryEntry",
+      "description": "Pemetaan email terdaftar ke peran dan identitas sekolah sebelum/saat login.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["super_admin", "teacher", "student"] },
+        "linkedEntityId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "className": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "fullName", "active"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Data induk siswa SMP Negeri 41 Bulukumba.",
+      "type": "object",
+      "properties": {
+        "nis": { "type": "string", "maxLength": 32 },
+        "nisn": { "type": "string", "maxLength": 32 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "classId": { "type": "string", "maxLength": 64 },
+        "className": { "type": "string", "maxLength": 40 },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "parentPhone": { "type": "string", "maxLength": 32 },
+        "activeDeviceId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["AKTIF", "NONAKTIF"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "className", "status"]
+    },
+    "StudentRoster": {
+      "title": "StudentRoster",
+      "description": "Daftar nama dan kelas siswa tanpa PII untuk pilihan dropdown saat verifikasi peserta ujian.",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "maxLength": 120 },
+        "className": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["AKTIF", "NONAKTIF"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "className", "status"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Data guru mata pelajaran, wali kelas, dan pengawas ujian.",
+      "type": "object",
+      "properties": {
+        "nip": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "teacherRole": { "type": "string", "enum": ["GURU_MAPEL", "WALI_KELAS"] },
+        "homeroomClass": { "type": "string", "maxLength": 40 },
+        "subjectNames": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "email", "active"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Data kelas peserta ujian.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 40 },
+        "gradeLevel": { "type": "string", "maxLength": 16 },
+        "homeroomTeacher": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "gradeLevel"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Data mata pelajaran Sumatif Akhir Semester.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 24 },
+        "name": { "type": "string", "maxLength": 100 },
+        "supportsMath": { "type": "boolean" },
+        "supportsArabic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Konfigurasi ujian per mata pelajaran, kelas, dan jadwal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "subjectId": { "type": "string", "maxLength": 64 },
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "className": { "type": "string", "maxLength": 40 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "academicYear": { "type": "string", "maxLength": 20 },
+        "teacherEmail": { "type": "string", "maxLength": 160 },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "dayName": { "type": "string", "maxLength": 24 },
+        "examDate": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "durationMinutes": { "type": "integer" },
+        "questionCount": { "type": "integer" },
+        "status": {
+          "type": "string",
+          "enum": ["DRAF", "TERJADWAL", "DIPOSTING", "SEDANG BERLANGSUNG", "SELESAI", "DIBATALKAN"]
+        },
+        "instructions": { "type": "string", "maxLength": 4000 },
+        "examCode": { "type": "string", "maxLength": 32 },
+        "randomizeQuestions": { "type": "boolean" },
+        "randomizeOptions": { "type": "boolean" },
+        "cameraMode": { "type": "string", "enum": ["NONE", "INITIAL_PHOTO", "CONTINUOUS"] },
+        "isLocked": { "type": "boolean" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subjectName", "className", "semester", "academicYear", "teacherName", "examDate", "startTime", "endTime", "durationMinutes", "status"]
+    },
+    "QuestionPublic": {
+      "title": "QuestionPublic",
+      "description": "Butir soal untuk tampilan ujian siswa tanpa kunci jawaban.",
+      "type": "object",
+      "properties": {
+        "order": { "type": "integer" },
+        "type": { "type": "string", "enum": ["PG", "PG_KOMPLEKS", "ESSAY"] },
+        "prompt": { "type": "string", "maxLength": 8000 },
+        "mathFormula": { "type": "string", "maxLength": 2000 },
+        "arabicText": { "type": "string", "maxLength": 4000 },
+        "imageData": { "type": "string", "maxLength": 400000 },
+        "attachmentName": { "type": "string", "maxLength": 200 },
+        "attachmentType": { "type": "string", "maxLength": 80 },
+        "attachmentData": { "type": "string", "maxLength": 400000 },
+        "tableJson": { "type": "string", "maxLength": 16000 },
+        "options": { "type": "array" },
+        "weight": { "type": "number" },
+        "difficulty": { "type": "string", "enum": ["MUDAH", "SEDANG", "SULIT"] },
+        "isPublished": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["order", "type", "prompt", "weight"]
+    },
+    "AnswerKeySecret": {
+      "title": "AnswerKeySecret",
+      "description": "Kunci jawaban dan pedoman rubrik soal yang hanya dapat diakses Admin dan Guru.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["PG", "PG_KOMPLEKS", "ESSAY"] },
+        "correctOptionId": { "type": "string", "maxLength": 16 },
+        "correctOptionIds": { "type": "array" },
+        "essayKey": { "type": "string", "maxLength": 8000 },
+        "rubric": { "type": "string", "maxLength": 4000 },
+        "explanation": { "type": "string", "maxLength": 4000 },
+        "weight": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "type", "weight"]
+    },
+    "ExamRevision": {
+      "title": "ExamRevision",
+      "description": "Riwayat revisi dan koreksi soal setelah ujian diposting.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "editorEmail": { "type": "string", "maxLength": 160 },
+        "affectsActiveSessions": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "summary", "editorEmail"]
+    },
+    "QuestionBankItem": {
+      "title": "QuestionBankItem",
+      "description": "Bank soal per mata pelajaran yang dapat dipakai ulang.",
+      "type": "object",
+      "properties": {
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "enum": ["PG", "PG_KOMPLEKS", "ESSAY"] },
+        "prompt": { "type": "string", "maxLength": 8000 },
+        "mathFormula": { "type": "string", "maxLength": 2000 },
+        "arabicText": { "type": "string", "maxLength": 4000 },
+        "weight": { "type": "number" },
+        "difficulty": { "type": "string", "enum": ["MUDAH", "SEDANG", "SULIT"] },
+        "createdBy": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["subjectName", "type", "prompt", "weight"]
+    },
+    "ExamSchedule": {
+      "title": "ExamSchedule",
+      "description": "Jadwal resmi pelaksanaan SAS.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "maxLength": 128 },
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "className": { "type": "string", "maxLength": 40 },
+        "dayName": { "type": "string", "maxLength": 24 },
+        "examDate": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 10 },
+        "endTime": { "type": "string", "maxLength": 10 },
+        "status": { "type": "string", "maxLength": 40 },
+        "isPublic": { "type": "boolean" }
+      },
+      "required": ["examId", "subjectName", "className", "examDate", "status", "isPublic"]
+    },
+    "ExamQrCode": {
+      "title": "ExamQrCode",
+      "description": "QR Code unik ujian beserta masa berlakunya.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "maxLength": 128 },
+        "examCode": { "type": "string", "maxLength": 32 },
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "className": { "type": "string", "maxLength": 40 },
+        "examDate": { "type": "string", "maxLength": 20 },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["examId", "examCode", "subjectName", "className", "active"]
+    },
+    "ExamSession": {
+      "title": "ExamSession",
+      "description": "Sesi pengerjaan ujian siswa secara real-time.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "maxLength": 128 },
+        "examCode": { "type": "string", "maxLength": 32 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentEmail": { "type": "string", "maxLength": 160 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "className": { "type": "string", "maxLength": 40 },
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "biodataVerified": { "type": "boolean" },
+        "qrVerified": { "type": "boolean" },
+        "cameraStatus": { "type": "string", "enum": ["TIDAK_AKTIF", "AKTIF", "DITOLAK"] },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "status": {
+          "type": "string",
+          "enum": ["BELUM_LOGIN", "SUDAH_LOGIN", "MENUNGGU_MULAI", "SEDANG_MENGERJAKAN", "TERPUTUS", "PERLU_PEMERIKSAAN", "SELESAI"]
+        },
+        "recoveryState": {
+          "type": "string",
+          "enum": ["NORMAL", "GANGGUAN_TEKNIS", "LOGIN_ULANG", "PELANGGARAN", "UJIAN_SELESAI"]
+        },
+        "answeredCount": { "type": "integer" },
+        "unansweredCount": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "warningCount": { "type": "integer" },
+        "serverStartTimeMs": { "type": "integer" },
+        "extraMinutes": { "type": "integer" },
+        "answerVersion": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "studentUid", "studentEmail", "studentName", "className", "subjectName", "status"]
+    },
+    "StudentAnswer": {
+      "title": "StudentAnswer",
+      "description": "Jawaban siswa per nomor soal dengan pencatatan versi.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["PG", "PG_KOMPLEKS", "ESSAY"] },
+        "selectedOptionId": { "type": "string", "maxLength": 16 },
+        "selectedOptionIds": { "type": "array" },
+        "essayText": { "type": "string", "maxLength": 12000 },
+        "version": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "studentUid", "type", "version"]
+    },
+    "ExamResult": {
+      "title": "ExamResult",
+      "description": "Hasil dan nilai ujian siswa (PG otomatis dan Essay).",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "examId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "className": { "type": "string", "maxLength": 40 },
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "correctCount": { "type": "integer" },
+        "wrongCount": { "type": "integer" },
+        "emptyCount": { "type": "integer" },
+        "pgScore": { "type": "number" },
+        "essayScore": { "type": "number" },
+        "finalScore": { "type": "number" },
+        "gradingStatus": { "type": "string", "enum": ["MENUNGGU_PENILAIAN", "TERPROSES_OTOMATIS", "FINAL_TERKUNCI"] },
+        "locked": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "examId", "studentUid", "studentName", "className", "subjectName", "finalScore", "gradingStatus"]
+    },
+    "EssayGradingItem": {
+      "title": "EssayGradingItem",
+      "description": "Rincian penilaian soal essay berdasarkan pedoman dan rubrik.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "maxLength": 128 },
+        "studentAnswer": { "type": "string", "maxLength": 12000 },
+        "maxWeight": { "type": "number" },
+        "autoScore": { "type": "number" },
+        "manualScore": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["questionId", "maxWeight", "manualScore"]
+    },
+    "DeviceSession": {
+      "title": "DeviceSession",
+      "description": "Registrasi perangkat siswa dan pembatasan sesi aktif tunggal.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentEmail": { "type": "string", "maxLength": 160 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "deviceId": { "type": "string", "maxLength": 128 },
+        "deviceLabel": { "type": "string", "maxLength": 200 },
+        "ipAddress": { "type": "string", "maxLength": 64 },
+        "activeSessionId": { "type": "string", "maxLength": 128 },
+        "isActive": { "type": "boolean" },
+        "deviceMismatchAlert": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "studentEmail", "deviceId", "isActive"]
+    },
+    "ViolationLog": {
+      "title": "ViolationLog",
+      "description": "Catatan aktivitas mencurigakan dan peringatan pengawas.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "examId": { "type": "string", "maxLength": 128 },
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "className": { "type": "string", "maxLength": 40 },
+        "subjectName": { "type": "string", "maxLength": 100 },
+        "type": { "type": "string", "maxLength": 64 },
+        "warningLevel": { "type": "integer" },
+        "description": { "type": "string", "maxLength": 500 },
+        "resolved": { "type": "boolean" },
+        "resolutionAction": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "examId", "studentUid", "studentName", "type", "warningLevel", "resolved"]
+    },
+    "CameraPermission": {
+      "title": "CameraPermission",
+      "description": "Catatan persetujuan akses kamera siswa.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "granted": { "type": "boolean" },
+        "policyAccepted": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "sessionId", "granted", "policyAccepted"]
+    },
+    "CameraRecord": {
+      "title": "CameraRecord",
+      "description": "Dokumentasi foto awal sesi ujian siswa.",
+      "type": "object",
+      "properties": {
+        "studentUid": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "examId": { "type": "string", "maxLength": 128 },
+        "photoData": { "type": "string", "maxLength": 250000 },
+        "capturedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["studentUid", "sessionId", "examId", "photoData"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Pengumuman resmi ujian di halaman beranda.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "content": { "type": "string", "maxLength": 4000 },
+        "priority": { "type": "string", "enum": ["INFO", "PENTING"] },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "content", "isPublic"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Notifikasi real-time jadwal atau koreksi soal.",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "examId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "read"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Catatan riwayat aktivitas sistem dan tindakan administrator.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "actorRole": { "type": "string", "maxLength": 32 },
+        "action": { "type": "string", "maxLength": 120 },
+        "target": { "type": "string", "maxLength": 200 },
+        "detail": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorEmail", "action"]
+    },
+    "SchoolSettings": {
+      "title": "SchoolSettings",
+      "description": "Pengaturan identitas sekolah, kop, tampilan, keamanan, dan WhatsApp.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string", "maxLength": 120 },
+        "schoolName": { "type": "string", "maxLength": 120 },
+        "academicYear": { "type": "string", "maxLength": 32 },
+        "semester": { "type": "string", "enum": ["Ganjil", "Genap"] },
+        "activityType": { "type": "string", "maxLength": 80 },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "address": { "type": "string", "maxLength": 300 },
+        "kopHeaderLine1": { "type": "string", "maxLength": 160 },
+        "kopHeaderLine2": { "type": "string", "maxLength": 160 },
+        "kopHeaderLine3": { "type": "string", "maxLength": 160 },
+        "kopSubtext": { "type": "string", "maxLength": 300 },
+        "principalName": { "type": "string", "maxLength": 120 },
+        "principalNip": { "type": "string", "maxLength": 60 },
+        "logoUrl": { "type": "string", "maxLength": 450000 },
+        "kopImageUrl": { "type": "string", "maxLength": 450000 },
+        "heroImageUrl": { "type": "string", "maxLength": 450000 },
+        "primaryColor": { "type": "string", "maxLength": 20 },
+        "secondaryColor": { "type": "string", "maxLength": 20 },
+        "accentColor": { "type": "string", "maxLength": 20 },
+        "maintenanceMode": { "type": "boolean" },
+        "requireFullscreen": { "type": "boolean" },
+        "maxWarnings": { "type": "integer" },
+        "cameraRetentionDays": { "type": "integer" },
+        "whatsappTemplate": { "type": "string", "maxLength": 2000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appName", "schoolName", "academicYear", "semester"]
+    },
+    "SystemSupabaseConfig": {
+      "title": "SystemSupabaseConfig",
+      "description": "Pengaturan koneksi API Supabase eksternal khusus Admin dan Super Admin.",
+      "type": "object",
+      "properties": {
+        "supabaseUrl": { "type": "string", "maxLength": 300 },
+        "supabaseAnonKey": { "type": "string", "maxLength": 500 },
+        "enabled": { "type": "boolean" },
+        "syncNotes": { "type": "string", "maxLength": 1000 },
+        "updatedBy": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["supabaseUrl", "enabled"]
+    },
+    "SchoolPhoto": {
+      "title": "SchoolPhoto",
+      "description": "Galeri foto kegiatan sekolah dan gambar utama beranda yang diunggah oleh Admin/Guru.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "category": { "type": "string", "enum": ["BERANDA", "KEGIATAN", "FASILITAS", "PRESTASI"] },
+        "imageData": { "type": "string", "maxLength": 450000 },
+        "uploadedBy": { "type": "string", "maxLength": 160 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "imageData", "isPublic"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Daftar UID Super Admin / Admin."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Profil pengguna dan peran."
+    },
+    "/userDirectory/{emailKey}": {
+      "schema": { "$ref": "#/entities/UserDirectoryEntry" },
+      "description": "Direktori otorisasi email terdaftar."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Master data siswa."
+    },
+    "/student_roster/{rosterId}": {
+      "schema": { "$ref": "#/entities/StudentRoster" },
+      "description": "Daftar ringkas nama dan kelas siswa tanpa PII untuk pilihan dropdown peserta."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Master data guru."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Master data kelas."
+    },
+    "/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Master data mata pelajaran."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Master data ujian."
+    },
+    "/exams/{examId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionPublic" },
+      "description": "Soal ujian tanpa kunci jawaban."
+    },
+    "/exams/{examId}/answerKeys/{questionId}": {
+      "schema": { "$ref": "#/entities/AnswerKeySecret" },
+      "description": "Kunci jawaban dan rubrik ujian (khusus Admin/Guru)."
+    },
+    "/exams/{examId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/ExamRevision" },
+      "description": "Riwayat koreksi soal ujian."
+    },
+    "/questionBank/{bankId}": {
+      "schema": { "$ref": "#/entities/QuestionBankItem" },
+      "description": "Bank soal per mata pelajaran."
+    },
+    "/exam_schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ExamSchedule" },
+      "description": "Jadwal pelaksanaan ujian."
+    },
+    "/exam_qr_codes/{qrId}": {
+      "schema": { "$ref": "#/entities/ExamQrCode" },
+      "description": "QR Code unik ujian."
+    },
+    "/exam_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ExamSession" },
+      "description": "Sesi pengerjaan ujian siswa."
+    },
+    "/exam_sessions/{sessionId}/answers/{questionId}": {
+      "schema": { "$ref": "#/entities/StudentAnswer" },
+      "description": "Jawaban siswa per nomor soal."
+    },
+    "/exam_results/{resultId}": {
+      "schema": { "$ref": "#/entities/ExamResult" },
+      "description": "Hasil dan nilai akhir siswa."
+    },
+    "/exam_results/{resultId}/essay_grading/{questionId}": {
+      "schema": { "$ref": "#/entities/EssayGradingItem" },
+      "description": "Detail penilaian essay oleh guru/sistem."
+    },
+    "/device_sessions/{deviceSessionId}": {
+      "schema": { "$ref": "#/entities/DeviceSession" },
+      "description": "Sesi perangkat siswa."
+    },
+    "/violation_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ViolationLog" },
+      "description": "Log pelanggaran pengawasan."
+    },
+    "/camera_permissions/{permId}": {
+      "schema": { "$ref": "#/entities/CameraPermission" },
+      "description": "Persetujuan kamera siswa."
+    },
+    "/camera_records/{recordId}": {
+      "schema": { "$ref": "#/entities/CameraRecord" },
+      "description": "Dokumentasi foto awal ujian siswa."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Pengumuman resmi sekolah."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Notifikasi ujian."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Audit log aktivitas sistem."
+    },
+    "/school_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SchoolSettings" },
+      "description": "Pengaturan identitas dan konfigurasi aplikasi."
+    },
+    "/system_config/{configId}": {
+      "schema": { "$ref": "#/entities/SystemSupabaseConfig" },
+      "description": "Konfigurasi API integrasi sistem khusus Admin dan Super Admin."
+    },
+    "/school_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/SchoolPhoto" },
+      "description": "Galeri foto sekolah dan pilihan gambar utama halaman beranda."
+    }
+  }
+}

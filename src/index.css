@@ -1,0 +1,102 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+    --font-body: "DM Sans", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    --font-arabic: "Amiri", "Traditional Arabic", serif;
+    --cbt-primary: #0057ff;
+    --cbt-navy: #0c1f3f;
+    --cbt-accent: #f97316;
+    --cbt-gold: #eab308;
+  }
+
+  body {
+    font-family: var(--font-body);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-arabic {
+    font-family: var(--font-arabic);
+    direction: rtl;
+    line-height: 2;
+  }
+}
+
+@keyframes floatDriftA {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(14px, -16px, 0px) rotate(6deg);
+  }
+  50% {
+    transform: translate3d(24px, 6px, 0px) rotate(-4deg);
+  }
+  75% {
+    transform: translate3d(-10px, 14px, 0px) rotate(4deg);
+  }
+}
+
+@keyframes floatDriftB {
+  0%, 100% {
+    transform: translate3d(0px, 0px, 0px) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(-18px, -14px, 0px) rotate(-7deg);
+  }
+  66% {
+    transform: translate3d(14px, 12px, 0px) rotate(5deg);
+  }
+}
+
+.animate-float-a {
+  animation: floatDriftA 11s ease-in-out infinite;
+}
+
+.animate-float-b {
+  animation: floatDriftB 13s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-a,
+  .animate-float-b {
+    animation: none !important;
+  }
+}
+
+/* Perlindungan halaman pengerjaan ujian siswa */
+.exam-protected {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.exam-protected input,
+.exam-protected textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+@media print {
+  .no-print-exam {
+    display: none !important;
+  }
+  .print-only-report {
+    display: block !important;
+  }
+}

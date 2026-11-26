@@ -1,0 +1,10 @@
+{
+  "name": "CBT_SUMATIF DIGITAL_SMP NEGERI 41 BULUKUMBA",
+  "description": "Sistem Ujian Sekolah Berbasis Web Modern untuk Pelaksanaan Sumatif Akhir Semester (SAS) Tahun Pelajaran 2026/2027 di SMP Negeri 41 Bulukumba.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,592 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection check endpoint (non-sensitive ping)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true && ('email' in request.auth.token);
+    }
+    function isBootAdmin() {
+      return isVerifiedUser() && request.auth.token.email.lower() == 'aumar57@guru.smp.belajar.id';
+    }
+    function isAdmin() {
+      return isBootAdmin() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function isTeacher() {
+      return isAdmin() || (hasUserDoc() && (userRole() == 'teacher' || userRole() == 'super_admin'));
+    }
+    function isStaff() {
+      return isTeacher();
+    }
+
+    // --- Validation Helpers ---
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email', 'role'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 160
+        && data.role in ['super_admin', 'admin'];
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'active'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'linkedEntityId', 'className', 'active', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 160
+        && data.role in ['super_admin', 'teacher', 'student']
+        && data.active is bool
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('linkedEntityId' in data) || (data.linkedEntityId is string && data.linkedEntityId.size() <= 128))
+        && (!('className' in data) || (data.className is string && data.className.size() <= 40));
+    }
+
+    function isValidUserDirectory(data) {
+      return data.keys().hasAll(['email', 'role', 'fullName', 'active'])
+        && data.keys().hasOnly(['email', 'role', 'linkedEntityId', 'fullName', 'className', 'active', 'updatedAt'])
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 160
+        && data.role in ['super_admin', 'teacher', 'student']
+        && data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 120
+        && data.active is bool
+        && (!('linkedEntityId' in data) || (data.linkedEntityId is string && data.linkedEntityId.size() <= 128))
+        && (!('className' in data) || (data.className is string && data.className.size() <= 40));
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['fullName', 'className', 'status'])
+        && data.keys().hasOnly(['nis', 'nisn', 'fullName', 'email', 'classId', 'className', 'gender', 'parentPhone', 'activeDeviceId', 'lastIp', 'status', 'createdAt', 'updatedAt'])
+        && data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 120
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && data.className is string && data.className.size() > 0 && data.className.size() <= 40
+        && data.status in ['AKTIF', 'NONAKTIF']
+        && (!('nis' in data) || (data.nis is string && data.nis.size() <= 32))
+        && (!('nisn' in data) || (data.nisn is string && data.nisn.size() <= 32))
+        && (!('classId' in data) || (data.classId is string && data.classId.size() <= 64))
+        && (!('gender' in data) || (data.gender in ['L', 'P']))
+        && (!('parentPhone' in data) || (data.parentPhone is string && data.parentPhone.size() <= 32))
+        && (!('activeDeviceId' in data) || (data.activeDeviceId is string && data.activeDeviceId.size() <= 128))
+        && (!('lastIp' in data) || (data.lastIp is string && data.lastIp.size() <= 64));
+    }
+
+    function isValidStudentRoster(data) {
+      return data.keys().hasAll(['fullName', 'className', 'status'])
+        && data.keys().hasOnly(['fullName', 'className', 'status', 'updatedAt'])
+        && data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 120
+        && data.className is string && data.className.size() > 0 && data.className.size() <= 40
+        && data.status in ['AKTIF', 'NONAKTIF'];
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasAll(['fullName', 'email', 'active'])
+        && data.keys().hasOnly(['nip', 'fullName', 'email', 'teacherRole', 'homeroomClass', 'subjectNames', 'phone', 'active', 'createdAt', 'updatedAt'])
+        && data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() > 3 && data.email.size() <= 160
+        && data.active is bool
+        && (!('nip' in data) || (data.nip is string && data.nip.size() <= 40))
+        && (!('teacherRole' in data) || (data.teacherRole in ['GURU_MAPEL', 'WALI_KELAS']))
+        && (!('homeroomClass' in data) || (data.homeroomClass is string && data.homeroomClass.size() <= 40))
+        && (!('subjectNames' in data) || (data.subjectNames is string && data.subjectNames.size() <= 300))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32));
+    }
+
+    function isValidClass(data) {
+      return data.keys().hasAll(['name', 'gradeLevel'])
+        && data.keys().hasOnly(['name', 'gradeLevel', 'homeroomTeacher', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 40
+        && data.gradeLevel is string && data.gradeLevel.size() > 0 && data.gradeLevel.size() <= 16
+        && (!('homeroomTeacher' in data) || (data.homeroomTeacher is string && data.homeroomTeacher.size() <= 120));
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['code', 'name'])
+        && data.keys().hasOnly(['code', 'name', 'supportsMath', 'supportsArabic', 'createdAt', 'updatedAt'])
+        && data.code is string && data.code.size() > 0 && data.code.size() <= 24
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && (!('supportsMath' in data) || data.supportsMath is bool)
+        && (!('supportsArabic' in data) || data.supportsArabic is bool);
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll(['title', 'subjectName', 'className', 'semester', 'academicYear', 'teacherName', 'examDate', 'startTime', 'endTime', 'durationMinutes', 'status'])
+        && data.keys().hasOnly(['title', 'subjectId', 'subjectName', 'classId', 'className', 'semester', 'academicYear', 'teacherEmail', 'teacherName', 'dayName', 'examDate', 'startTime', 'endTime', 'durationMinutes', 'questionCount', 'status', 'instructions', 'examCode', 'randomizeQuestions', 'randomizeOptions', 'cameraMode', 'pgWeight', 'pgComplexWeight', 'essayWeight', 'isLocked', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+        && data.subjectName is string && data.subjectName.size() > 0 && data.subjectName.size() <= 100
+        && data.className is string && data.className.size() > 0 && data.className.size() <= 40
+        && data.semester in ['Ganjil', 'Genap']
+        && data.academicYear is string && data.academicYear.size() > 0 && data.academicYear.size() <= 20
+        && data.teacherName is string && data.teacherName.size() > 0 && data.teacherName.size() <= 120
+        && data.examDate is string && data.examDate.size() > 0 && data.examDate.size() <= 20
+        && data.startTime is string && data.startTime.size() > 0 && data.startTime.size() <= 10
+        && data.endTime is string && data.endTime.size() > 0 && data.endTime.size() <= 10
+        && data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 300
+        && data.status in ['DRAF', 'TERJADWAL', 'DIPOSTING', 'SEDANG BERLANGSUNG', 'SELESAI', 'DIBATALKAN'];
+    }
+
+    function isValidQuestionPublic(data) {
+      return data.keys().hasAll(['order', 'type', 'prompt', 'weight'])
+        && data.keys().hasOnly(['order', 'type', 'prompt', 'mathFormula', 'arabicText', 'imageData', 'attachmentName', 'attachmentType', 'attachmentData', 'tableJson', 'options', 'weight', 'difficulty', 'isPublished', 'updatedAt'])
+        && data.order is int && data.order >= 1 && data.order <= 500
+        && data.type in ['PG', 'PG_KOMPLEKS', 'ESSAY']
+        && data.prompt is string && data.prompt.size() > 0 && data.prompt.size() <= 8000
+        && data.weight is number && data.weight >= 0 && data.weight <= 1000
+        && (!('options' in data) || (data.options is list && data.options.size() <= 10))
+        && (!('isPublished' in data) || data.isPublished is bool);
+    }
+
+    function isValidAnswerKey(data) {
+      return data.keys().hasAll(['questionId', 'type', 'weight'])
+        && data.keys().hasOnly(['questionId', 'type', 'correctOptionId', 'correctOptionIds', 'essayKey', 'rubric', 'explanation', 'weight', 'updatedAt'])
+        && data.questionId is string && data.questionId.size() > 0 && data.questionId.size() <= 128
+        && data.type in ['PG', 'PG_KOMPLEKS', 'ESSAY']
+        && data.weight is number && data.weight >= 0 && data.weight <= 1000
+        && (!('correctOptionIds' in data) || (data.correctOptionIds is list && data.correctOptionIds.size() <= 10));
+    }
+
+    function isValidExamSession(data) {
+      return data.keys().hasAll(['examId', 'studentUid', 'studentEmail', 'studentName', 'className', 'subjectName', 'status'])
+        && data.keys().hasOnly(['examId', 'examCode', 'studentId', 'studentUid', 'studentEmail', 'studentName', 'className', 'subjectName', 'teacherName', 'biodataVerified', 'biodataSnapshot', 'qrVerified', 'cameraStatus', 'cameraConsent', 'initialPhotoUrl', 'deviceId', 'ipAddress', 'status', 'recoveryState', 'questionOrder', 'optionOrders', 'answeredCount', 'unansweredCount', 'totalQuestions', 'warningCount', 'serverStartTimeMs', 'extraMinutes', 'startedAt', 'finishedAt', 'lastHeartbeatAt', 'answerVersion', 'resumeApprovedBy', 'createdAt', 'updatedAt'])
+        && data.examId is string && data.examId.size() > 0 && data.examId.size() <= 128
+        && data.studentUid is string && data.studentUid.size() > 0 && data.studentUid.size() <= 128
+        && data.studentEmail is string && data.studentEmail.size() > 3 && data.studentEmail.size() <= 160
+        && data.studentName is string && data.studentName.size() > 0 && data.studentName.size() <= 120
+        && data.className is string && data.className.size() > 0 && data.className.size() <= 40
+        && data.subjectName is string && data.subjectName.size() > 0 && data.subjectName.size() <= 100
+        && data.status in ['BELUM_LOGIN', 'SUDAH_LOGIN', 'MENUNGGU_MULAI', 'SEDANG_MENGERJAKAN', 'TERPUTUS', 'PERLU_PEMERIKSAAN', 'SELESAI']
+        && (!('questionOrder' in data) || (data.questionOrder is list && data.questionOrder.size() <= 500));
+    }
+
+    function isValidStudentAnswer(data) {
+      return data.keys().hasAll(['questionId', 'studentUid', 'type', 'version'])
+        && data.keys().hasOnly(['questionId', 'studentUid', 'type', 'selectedOptionId', 'selectedOptionIds', 'essayText', 'version', 'updatedAt'])
+        && data.questionId is string && data.questionId.size() > 0 && data.questionId.size() <= 128
+        && data.studentUid is string && data.studentUid.size() > 0 && data.studentUid.size() <= 128
+        && data.type in ['PG', 'PG_KOMPLEKS', 'ESSAY']
+        && data.version is int && data.version >= 1
+        && (!('selectedOptionIds' in data) || (data.selectedOptionIds is list && data.selectedOptionIds.size() <= 10))
+        && (!('essayText' in data) || (data.essayText is string && data.essayText.size() <= 12000));
+    }
+
+    function isValidExamResult(data) {
+      return data.keys().hasAll(['sessionId', 'examId', 'studentUid', 'studentName', 'className', 'subjectName', 'finalScore', 'gradingStatus'])
+        && data.keys().hasOnly(['sessionId', 'examId', 'studentId', 'studentUid', 'studentName', 'className', 'subjectName', 'correctCount', 'wrongCount', 'emptyCount', 'pgScore', 'pgComplexScore', 'essayScore', 'finalScore', 'gradingStatus', 'teacherNote', 'durationTakenSeconds', 'gradedBy', 'locked', 'createdAt', 'updatedAt'])
+        && data.sessionId is string && data.sessionId.size() > 0 && data.sessionId.size() <= 128
+        && data.examId is string && data.examId.size() > 0 && data.examId.size() <= 128
+        && data.studentUid is string && data.studentUid.size() > 0 && data.studentUid.size() <= 128
+        && data.finalScore is number && data.finalScore >= 0 && data.finalScore <= 100
+        && data.gradingStatus in ['MENUNGGU_PENILAIAN', 'TERPROSES_OTOMATIS', 'FINAL_TERKUNCI'];
+    }
+
+    function isValidViolationLog(data) {
+      return data.keys().hasAll(['sessionId', 'examId', 'studentUid', 'studentName', 'type', 'warningLevel', 'resolved'])
+        && data.keys().hasOnly(['sessionId', 'examId', 'studentId', 'studentUid', 'studentName', 'className', 'subjectName', 'type', 'severity', 'warningLevel', 'description', 'resolved', 'resolutionAction', 'resolvedBy', 'createdAt'])
+        && data.sessionId is string && data.sessionId.size() > 0 && data.sessionId.size() <= 128
+        && data.examId is string && data.examId.size() > 0 && data.examId.size() <= 128
+        && data.studentUid is string && data.studentUid.size() > 0 && data.studentUid.size() <= 128
+        && data.studentName is string && data.studentName.size() > 0 && data.studentName.size() <= 120
+        && data.type is string && data.type.size() > 0 && data.type.size() <= 64
+        && data.warningLevel is int && data.warningLevel >= 1 && data.warningLevel <= 10
+        && data.resolved is bool;
+    }
+
+    function isValidDeviceSession(data) {
+      return data.keys().hasAll(['studentUid', 'studentEmail', 'deviceId', 'isActive'])
+        && data.keys().hasOnly(['studentUid', 'studentEmail', 'studentName', 'deviceId', 'deviceLabel', 'ipAddress', 'activeSessionId', 'isActive', 'deviceMismatchAlert', 'lastSeenAt'])
+        && data.studentUid is string && data.studentUid.size() > 0 && data.studentUid.size() <= 128
+        && data.studentEmail is string && data.studentEmail.size() > 3 && data.studentEmail.size() <= 160
+        && data.deviceId is string && data.deviceId.size() > 0 && data.deviceId.size() <= 128
+        && data.isActive is bool;
+    }
+
+    function isValidCameraPermission(data) {
+      return data.keys().hasAll(['studentUid', 'sessionId', 'granted', 'policyAccepted'])
+        && data.keys().hasOnly(['studentUid', 'sessionId', 'granted', 'policyAccepted', 'updatedAt'])
+        && data.studentUid is string && data.studentUid.size() > 0 && data.studentUid.size() <= 128
+        && data.sessionId is string && data.sessionId.size() > 0 && data.sessionId.size() <= 128
+        && data.granted is bool && data.policyAccepted is bool;
+    }
+
+    function isValidCameraRecord(data) {
+      return data.keys().hasAll(['studentUid', 'sessionId', 'examId', 'photoData'])
+        && data.keys().hasOnly(['studentUid', 'studentName', 'sessionId', 'examId', 'photoData', 'capturedAt'])
+        && data.studentUid is string && data.studentUid.size() > 0 && data.studentUid.size() <= 128
+        && data.sessionId is string && data.sessionId.size() > 0 && data.sessionId.size() <= 128
+        && data.examId is string && data.examId.size() > 0 && data.examId.size() <= 128
+        && data.photoData is string && data.photoData.size() > 0 && data.photoData.size() <= 250000;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'content', 'isPublic'])
+        && data.keys().hasOnly(['title', 'content', 'priority', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 160
+        && data.content is string && data.content.size() > 0 && data.content.size() <= 4000
+        && data.isPublic is bool;
+    }
+
+    function isValidSchoolSettings(data) {
+      return data.keys().hasAll(['appName', 'schoolName', 'academicYear', 'semester'])
+        && data.keys().hasOnly(['appName', 'schoolName', 'academicYear', 'semester', 'activityType', 'timezone', 'tagline', 'address', 'kopHeaderLine1', 'kopHeaderLine2', 'kopHeaderLine3', 'kopSubtext', 'principalName', 'principalNip', 'logoUrl', 'kopImageUrl', 'heroImageUrl', 'primaryColor', 'secondaryColor', 'accentColor', 'dateFormat', 'defaultDuration', 'allowDeviceSwitchVerify', 'cameraRetentionDays', 'cameraPrivacyNotice', 'requireFullscreen', 'maxWarnings', 'maintenanceMode', 'whatsappTemplate', 'updatedAt'])
+        && data.appName is string && data.appName.size() > 0 && data.appName.size() <= 120
+        && data.schoolName is string && data.schoolName.size() > 0 && data.schoolName.size() <= 120
+        && data.academicYear is string && data.academicYear.size() > 0 && data.academicYear.size() <= 32
+        && data.semester in ['Ganjil', 'Genap']
+        && (!('heroImageUrl' in data) || (data.heroImageUrl is string && data.heroImageUrl.size() <= 450000));
+    }
+
+    function isValidSystemSupabaseConfig(data) {
+      return data.keys().hasAll(['supabaseUrl', 'enabled'])
+        && data.keys().hasOnly(['supabaseUrl', 'supabaseAnonKey', 'enabled', 'syncNotes', 'updatedBy', 'updatedAt'])
+        && data.supabaseUrl is string && data.supabaseUrl.size() <= 300
+        && data.enabled is bool
+        && (!('supabaseAnonKey' in data) || (data.supabaseAnonKey is string && data.supabaseAnonKey.size() <= 500))
+        && (!('syncNotes' in data) || (data.syncNotes is string && data.syncNotes.size() <= 1000))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 160));
+    }
+
+    function isValidSchoolPhoto(data) {
+      return data.keys().hasAll(['title', 'category', 'imageData', 'isPublic'])
+        && data.keys().hasOnly(['title', 'caption', 'category', 'imageData', 'uploadedBy', 'isPublic', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 140
+        && data.category in ['BERANDA', 'KEGIATAN', 'FASILITAS', 'PRESTASI']
+        && data.imageData is string && data.imageData.size() > 0 && data.imageData.size() <= 450000
+        && data.isPublic is bool
+        && (!('caption' in data) || (data.caption is string && data.caption.size() <= 500))
+        && (!('uploadedBy' in data) || (data.uploadedBy is string && data.uploadedBy.size() <= 160));
+    }
+
+    // --- Collection Rules ---
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create, update: if isValidId(uid) && isAdmin() && isValidAdminMarker(incoming());
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isStaff() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isStaff() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(uid) && isSignedIn() && isValidUserAccount(incoming()) && (
+        isAdmin() || (
+          request.auth.uid == uid &&
+          incoming().uid == request.auth.uid &&
+          ('email' in request.auth.token) &&
+          incoming().email.lower() == request.auth.token.email.lower() &&
+          (
+            (isBootAdmin() && incoming().role == 'super_admin') ||
+            (incoming().role == 'student') ||
+            (
+              isVerifiedUser() &&
+              exists(/databases/$(database)/documents/userDirectory/$(request.auth.token.email.lower().replace('[^a-z0-9]', '_'))) &&
+              get(/databases/$(database)/documents/userDirectory/$(request.auth.token.email.lower().replace('[^a-z0-9]', '_'))).data.active == true &&
+              get(/databases/$(database)/documents/userDirectory/$(request.auth.token.email.lower().replace('[^a-z0-9]', '_'))).data.role == incoming().role
+            )
+          )
+        )
+      );
+      allow update: if isValidId(uid) && isSignedIn() && isValidUserAccount(incoming()) && (
+        isAdmin() || (
+          request.auth.uid == uid &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().role == existing().role &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /userDirectory/{emailKey} {
+      allow get: if isValidId(emailKey) && (
+        isStaff() || (
+          isVerifiedUser() && (
+            emailKey == request.auth.token.email.lower().replace('[^a-z0-9]', '_') ||
+            (resource != null && resource.data.email == request.auth.token.email.lower())
+          )
+        )
+      );
+      allow list: if isStaff() || (isVerifiedUser() && resource.data.email == request.auth.token.email.lower());
+      allow create, update: if isValidId(emailKey) && isStaff() && isValidUserDirectory(incoming());
+      allow delete: if isValidId(emailKey) && isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && (isStaff() || (isVerifiedUser() && resource != null && ('email' in resource.data) && resource.data.email == request.auth.token.email.lower()));
+      allow list: if isStaff() || (isVerifiedUser() && ('email' in resource.data) && resource.data.email == request.auth.token.email.lower());
+      allow create: if isValidId(studentId) && isStaff() && isValidStudent(incoming());
+      allow update: if isValidId(studentId) && isSignedIn() && isValidStudent(incoming()) && (
+        isStaff() || (
+          isVerifiedUser() &&
+          ('email' in resource.data) &&
+          resource.data.email == request.auth.token.email.lower() &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeDeviceId', 'lastIp', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    match /student_roster/{rosterId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isValidId(rosterId) && isStaff() && isValidStudentRoster(incoming());
+      allow delete: if isValidId(rosterId) && isAdmin();
+    }
+
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && (isStaff() || (isVerifiedUser() && resource != null && resource.data.email == request.auth.token.email.lower()));
+      allow list: if isStaff() || (isVerifiedUser() && resource.data.email == request.auth.token.email.lower());
+      allow create, update: if isValidId(teacherId) && isAdmin() && isValidTeacher(incoming());
+      allow delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    match /classes/{classId} {
+      allow get: if isValidId(classId);
+      allow list: if true;
+      allow create, update: if isValidId(classId) && isAdmin() && isValidClass(incoming());
+      allow delete: if isValidId(classId) && isAdmin();
+    }
+
+    match /subjects/{subjectId} {
+      allow get: if isValidId(subjectId);
+      allow list: if true;
+      allow create, update: if isValidId(subjectId) && isAdmin() && isValidSubject(incoming());
+      allow delete: if isValidId(subjectId) && isAdmin();
+    }
+
+    match /exams/{examId} {
+      allow get: if isValidId(examId) && (
+        isStaff() || (
+          resource != null && (
+            resource.data.isPublic == true ||
+            (isSignedIn() && resource.data.status in ['TERJADWAL', 'DIPOSTING', 'SEDANG BERLANGSUNG', 'SELESAI'])
+          )
+        )
+      );
+      allow list: if isStaff() || resource.data.isPublic == true || (isSignedIn() && resource.data.status in ['TERJADWAL', 'DIPOSTING', 'SEDANG BERLANGSUNG', 'SELESAI']);
+      allow create, update: if isValidId(examId) && isStaff() && isValidExam(incoming());
+      allow delete: if isValidId(examId) && isAdmin();
+
+      match /questions/{questionId} {
+        allow get: if isValidId(examId) && isValidId(questionId) && (
+          isStaff() || (
+            isSignedIn() &&
+            get(/databases/$(database)/documents/exams/$(examId)).data.status in ['DIPOSTING', 'SEDANG BERLANGSUNG', 'SELESAI']
+          )
+        );
+        allow list: if isStaff() || (isSignedIn() && resource.data.isPublished == true);
+        allow create, update: if isValidId(examId) && isValidId(questionId) && isStaff() && isValidQuestionPublic(incoming());
+        allow delete: if isValidId(examId) && isValidId(questionId) && isStaff();
+      }
+
+      // KUNCI JAWABAN TERKUNCI KHUSUS ADMIN / GURU - SISWA DILARANG MEMBACA
+      match /answerKeys/{questionId} {
+        allow get, list: if isStaff();
+        allow create, update: if isValidId(examId) && isValidId(questionId) && isStaff() && isValidAnswerKey(incoming());
+        allow delete: if isValidId(examId) && isValidId(questionId) && isStaff();
+      }
+
+      match /revisions/{revisionId} {
+        allow get: if isValidId(examId) && isValidId(revisionId) && (isStaff() || isSignedIn());
+        allow list: if isStaff() || (isSignedIn() && resource.data.affectsActiveSessions == true);
+        allow create: if isValidId(examId) && isValidId(revisionId) && isStaff();
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    match /questionBank/{bankId} {
+      allow get, list: if isStaff();
+      allow create, update, delete: if isValidId(bankId) && isStaff();
+    }
+
+    match /exam_schedules/{scheduleId} {
+      allow get: if isValidId(scheduleId);
+      allow list: if isStaff() || resource.data.isPublic == true;
+      allow create, update, delete: if isValidId(scheduleId) && isStaff();
+    }
+
+    match /exam_qr_codes/{qrId} {
+      allow get: if isValidId(qrId) && (isStaff() || isSignedIn());
+      allow list: if isStaff() || (isSignedIn() && resource.data.active == true);
+      allow create, update: if isValidId(qrId) && isStaff();
+      allow delete: if isValidId(qrId) && isAdmin();
+    }
+
+    match /exam_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (isStaff() || (isSignedIn() && resource != null && resource.data.studentUid == request.auth.uid));
+      allow list: if isStaff() || (isSignedIn() && resource.data.studentUid == request.auth.uid);
+      allow create: if isValidId(sessionId) && isSignedIn() && isValidExamSession(incoming()) && (
+        isStaff() || (
+          incoming().studentUid == request.auth.uid &&
+          ('email' in request.auth.token) &&
+          incoming().studentEmail.lower() == request.auth.token.email.lower() &&
+          exists(/databases/$(database)/documents/exams/$(incoming().examId))
+        )
+      );
+      allow update: if isValidId(sessionId) && isSignedIn() && isValidExamSession(incoming()) && (
+        isStaff() || (
+          existing().studentUid == request.auth.uid &&
+          existing().status != 'SELESAI' &&
+          incoming().studentUid == existing().studentUid &&
+          incoming().examId == existing().examId &&
+          incoming().extraMinutes == existing().extraMinutes &&
+          (!('warningCount' in existing()) || incoming().warningCount >= existing().warningCount) &&
+          (!('serverStartTimeMs' in existing()) || existing().serverStartTimeMs == 0 || incoming().serverStartTimeMs == existing().serverStartTimeMs) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'studentId', 'studentName', 'className',
+            'biodataVerified', 'biodataSnapshot', 'qrVerified', 'cameraStatus',
+            'cameraConsent', 'initialPhotoUrl', 'deviceId', 'ipAddress',
+            'status', 'recoveryState', 'questionOrder', 'optionOrders',
+            'answeredCount', 'unansweredCount', 'totalQuestions', 'warningCount',
+            'serverStartTimeMs', 'startedAt', 'finishedAt', 'lastHeartbeatAt',
+            'answerVersion', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(sessionId) && isAdmin();
+
+      match /answers/{questionId} {
+        allow get: if isValidId(sessionId) && isValidId(questionId) && (
+          isStaff() || (
+            isSignedIn() &&
+            get(/databases/$(database)/documents/exam_sessions/$(sessionId)).data.studentUid == request.auth.uid
+          )
+        );
+        allow list: if isStaff() || (isSignedIn() && resource.data.studentUid == request.auth.uid);
+        allow create, update: if isValidId(sessionId) && isValidId(questionId) && isSignedIn() && isValidStudentAnswer(incoming()) && (
+          isStaff() || (
+            incoming().studentUid == request.auth.uid &&
+            get(/databases/$(database)/documents/exam_sessions/$(sessionId)).data.studentUid == request.auth.uid &&
+            get(/databases/$(database)/documents/exam_sessions/$(sessionId)).data.status != 'SELESAI'
+          )
+        );
+        allow delete: if isValidId(sessionId) && isValidId(questionId) && isAdmin();
+      }
+    }
+
+    match /exam_results/{resultId} {
+      allow get: if isValidId(resultId) && (isStaff() || (isSignedIn() && resource != null && resource.data.studentUid == request.auth.uid));
+      allow list: if isStaff() || (isSignedIn() && resource.data.studentUid == request.auth.uid);
+      allow create, update: if isValidId(resultId) && isStaff() && isValidExamResult(incoming());
+      allow delete: if isValidId(resultId) && isAdmin();
+
+      match /essay_grading/{questionId} {
+        allow get, list: if isStaff() || (
+          isSignedIn() &&
+          get(/databases/$(database)/documents/exam_results/$(resultId)).data.studentUid == request.auth.uid
+        );
+        allow create, update, delete: if isValidId(resultId) && isValidId(questionId) && isStaff();
+      }
+    }
+
+    match /device_sessions/{deviceSessionId} {
+      allow get: if isValidId(deviceSessionId) && (
+        isStaff() ||
+        (isSignedIn() && (deviceSessionId == ('dev_' + request.auth.uid) || (resource != null && resource.data.studentUid == request.auth.uid)))
+      );
+      allow list: if isStaff() || (isSignedIn() && resource.data.studentUid == request.auth.uid);
+      allow create, update: if isValidId(deviceSessionId) && isSignedIn() && isValidDeviceSession(incoming()) && (
+        isStaff() || incoming().studentUid == request.auth.uid
+      );
+      allow delete: if isValidId(deviceSessionId) && isStaff();
+    }
+
+    match /violation_logs/{logId} {
+      allow get: if isValidId(logId) && (isStaff() || (isSignedIn() && resource != null && resource.data.studentUid == request.auth.uid));
+      allow list: if isStaff() || (isSignedIn() && resource.data.studentUid == request.auth.uid);
+      allow create: if isValidId(logId) && isSignedIn() && isValidViolationLog(incoming()) && (
+        isStaff() || incoming().studentUid == request.auth.uid
+      );
+      allow update, delete: if isValidId(logId) && isStaff();
+    }
+
+    match /camera_permissions/{permId} {
+      allow get: if isValidId(permId) && (isStaff() || (isSignedIn() && resource != null && resource.data.studentUid == request.auth.uid));
+      allow list: if isStaff() || (isSignedIn() && resource.data.studentUid == request.auth.uid);
+      allow create, update: if isValidId(permId) && isSignedIn() && isValidCameraPermission(incoming()) && (
+        isStaff() || incoming().studentUid == request.auth.uid
+      );
+      allow delete: if isValidId(permId) && isAdmin();
+    }
+
+    match /camera_records/{recordId} {
+      allow get: if isValidId(recordId) && (isStaff() || (isSignedIn() && resource != null && resource.data.studentUid == request.auth.uid));
+      allow list: if isStaff() || (isSignedIn() && resource.data.studentUid == request.auth.uid);
+      allow create: if isValidId(recordId) && isSignedIn() && isValidCameraRecord(incoming()) && (
+        isStaff() || incoming().studentUid == request.auth.uid
+      );
+      allow update, delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if isStaff() || resource.data.isPublic == true;
+      allow create, update: if isValidId(announcementId) && isStaff() && isValidAnnouncement(incoming());
+      allow delete: if isValidId(announcementId) && isStaff();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isStaff() || (isSignedIn() && resource != null && resource.data.targetUid == request.auth.uid));
+      allow list: if isStaff() || (isSignedIn() && resource.data.targetUid == request.auth.uid);
+      allow create: if isValidId(notificationId) && isStaff();
+      allow update: if isValidId(notificationId) && isSignedIn() && (isStaff() || resource.data.targetUid == request.auth.uid);
+      allow delete: if isValidId(notificationId) && isStaff();
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isStaff();
+      allow create: if isValidId(logId) && isSignedIn() && incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /school_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isValidId(settingId) && isAdmin() && isValidSchoolSettings(incoming());
+      allow update: if isValidId(settingId) && isValidSchoolSettings(incoming()) && (
+        isAdmin() ||
+        (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['heroImageUrl', 'whatsappTemplate', 'updatedAt']))
+      );
+      allow delete: if false;
+    }
+
+    match /system_config/{configId} {
+      allow get: if isValidId(configId) && isStaff();
+      allow list: if false;
+      allow create, update: if isValidId(configId) && isStaff() && isValidSystemSupabaseConfig(incoming());
+      allow delete: if false;
+    }
+
+    match /school_photos/{photoId} {
+      allow get: if isValidId(photoId) && (isStaff() || (resource != null && resource.data.isPublic == true));
+      allow list: if isStaff() || resource.data.isPublic == true;
+      allow create, update: if isValidId(photoId) && isStaff() && isValidSchoolPhoto(incoming());
+      allow delete: if isValidId(photoId) && isStaff();
+    }
+  }
+}
